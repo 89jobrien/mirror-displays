@@ -139,6 +139,7 @@ struct ModeSpec {
 }
 
 impl ModeSpec {
+    #[cfg(target_os = "macos")]
     fn from_mode(mode: *mut c_void) -> ModeSpec {
         unsafe {
             ModeSpec {
@@ -162,6 +163,7 @@ struct DisplayInfo {
     mode: ModeSpec,
 }
 
+#[cfg(target_os = "macos")]
 fn enumerate_displays() -> Vec<DisplayInfo> {
     unsafe {
         let mut count: u32 = 0;
@@ -189,6 +191,7 @@ fn enumerate_displays() -> Vec<DisplayInfo> {
     }
 }
 
+#[cfg(target_os = "macos")]
 fn current_mode(id: CGDirectDisplayID) -> ModeSpec {
     unsafe {
         let mode = CGDisplayCopyDisplayMode(id);
@@ -199,6 +202,7 @@ fn current_mode(id: CGDirectDisplayID) -> ModeSpec {
     }
 }
 
+#[cfg(target_os = "macos")]
 fn find_mode_object(id: CGDirectDisplayID, spec: &ModeSpec) -> Option<*mut c_void> {
     unsafe {
         let modes = CGDisplayCopyAllDisplayModes(id, std::ptr::null_mut());
@@ -221,9 +225,13 @@ fn primary_display(displays: &[DisplayInfo]) -> Option<&DisplayInfo> {
         .iter()
         .find(|d| d.origin_x == 0.0 && d.origin_y == 0.0)
         .or_else(|| {
-            displays
+            #[cfg(target_os = "macos")]
+            let main_display = displays
                 .iter()
-                .find(|d| unsafe { CGDisplayIsMain(d.id) != 0 })
+                .find(|d| unsafe { CGDisplayIsMain(d.id) != 0 });
+            #[cfg(not(target_os = "macos"))]
+            let main_display = None;
+            main_display
         })
 }
 
@@ -286,6 +294,7 @@ trait DisplayBackend {
     fn restore(&self, specs: &[DisplayInfo]) -> Result<(), String>;
 }
 
+#[cfg(target_os = "macos")]
 fn apply_mirror_real(
     primary: CGDirectDisplayID,
     others: &[CGDirectDisplayID],
@@ -308,6 +317,7 @@ fn apply_mirror_real(
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 fn restore_real(specs: &[DisplayInfo]) -> Result<(), String> {
     unsafe {
         let mut config: *mut c_void = std::ptr::null_mut();
@@ -334,8 +344,10 @@ fn restore_real(specs: &[DisplayInfo]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 struct CgBackend;
 
+#[cfg(target_os = "macos")]
 impl DisplayBackend for CgBackend {
     fn enumerate(&self) -> Vec<DisplayInfo> {
         enumerate_displays()
@@ -442,6 +454,7 @@ fn enable_mirroring_with(backend: &dyn DisplayBackend, backup: &Path) {
     log("Mirroring configuration applied.");
 }
 
+#[cfg(target_os = "macos")]
 fn enable_mirroring() {
     check_os();
     enable_mirroring_with(&CgBackend, &backup_path());
@@ -465,6 +478,7 @@ fn restore_displays_with(backend: &dyn DisplayBackend, backup: &Path) {
     log("Original display configuration restored.");
 }
 
+#[cfg(target_os = "macos")]
 fn restore_displays() {
     check_os();
     restore_displays_with(&CgBackend, &backup_path());
@@ -472,6 +486,7 @@ fn restore_displays() {
 
 // ---- other commands ----
 
+#[cfg(target_os = "macos")]
 fn list_displays() {
     let displays = enumerate_displays();
     log(&format!("Connected displays: {}", displays.len()));
