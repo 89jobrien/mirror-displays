@@ -8,6 +8,8 @@
 //!   dependencies)
 //! - `--help`: usage
 
+#![cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
+
 use std::cell::RefCell;
 use std::env;
 use std::ffi::c_void;
@@ -41,7 +43,7 @@ struct CGRect {
 const K_CG_NULL_DIRECT_DISPLAY: CGDirectDisplayID = 0;
 const K_CG_CONFIGURE_PERMANENTLY: u32 = 2;
 
-#[link(name = "CoreGraphics", kind = "framework")]
+#[cfg_attr(target_os = "macos", link(name = "CoreGraphics", kind = "framework"))]
 extern "C" {
     fn CGGetActiveDisplayList(
         maxDisplays: u32,
@@ -80,7 +82,7 @@ extern "C" {
     fn CGCompleteDisplayConfiguration(config: *mut c_void, option: u32) -> CGError;
 }
 
-#[link(name = "CoreFoundation", kind = "framework")]
+#[cfg_attr(target_os = "macos", link(name = "CoreFoundation", kind = "framework"))]
 extern "C" {
     fn CFArrayGetCount(array: *const c_void) -> isize;
     fn CFArrayGetValueAtIndex(array: *const c_void, index: isize) -> *const c_void;
@@ -517,6 +519,13 @@ fn show_help() {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
+fn main() {
+    eprintln!("mirror-displays is only supported on macOS");
+    std::process::exit(1);
+}
+
+#[cfg(target_os = "macos")]
 fn main() {
     let first: Option<String> = env::args_os()
         .nth(1)
